@@ -12,7 +12,7 @@ Darbų žurnalas saulės elektrinių montavimo įmonei: dienos įrašai (objekta
 ## Kodas (`www/`)
 Vanilla JS be bundlerio, bendra vardų sritis `window.DZ` (`DZ.state`, `DZ.views.<vardas>`, `DZ.actions["data-act"]`, `DZ.hooks.afterLoad`). Skriptų tvarka – `www/index.html`.
 - `core.js` – būsena, offline eilė (enqueue/flush), nuotraukos, render, navigacija, rolių apribojimai.
-- `entries.js` – „Diena“, įrašo redaktorius, paieška, nuotraukų peržiūra.
+- `entries.js` – „Diena“, įrašo redaktorius, paieška, nuotraukų peržiūra. Mygtukas „Iš nuotraukos“ medžiagose → Edge `materials-photo` (Claude, paslaptis `ANTHROPIC_API_KEY`, JWT tikrina pati) atpažįsta ranka rašytą sąrašą: pavadinimai, kiekiai, vienetai (be kainų).
 - `objects.js` – objektų sąrašas/kalendorius, kortelė, redaktorius.
 - `tasks.js` – užduotys (`DZ.newTask(preset)`).
 - `reports.js`, `admin.js` (meniu, „Mano profilis“, vartotojai, katalogas, nustatymai).
