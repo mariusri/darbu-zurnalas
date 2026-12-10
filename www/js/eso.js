@@ -34,10 +34,13 @@
 
   DZ.esoParse = raw => {
     const { text, f, m } = matcher(raw);
-    if (/DEKLARACIJA/i.test(f) && /keitiklio/i.test(f) && !/PRI[JI]UNGIMO\s+SALYGOS\s+NR/i.test(f)) return DZ.esoParseDecl(raw);
+    // „Gaminančių vartotojų prijungimo sąlygos“ irgi mini deklaraciją ir keitiklius – jos ne deklaracija
+    const isCond = /PRI[JI]UNGIMO\s+SALYGOS\s+NR|VARTOTOJU\s+PRI[JI]UNGIMO\s+SALYGOS/i.test(f);
+    if (/DEKLARACIJA/i.test(f) && /keitiklio/i.test(f) && !isCond) return DZ.esoParseDecl(raw);
     const d = { kind: "salygos" };
     let x;
     if ((x = m(/PRI[JI]UNGIMO\s+SALYGOS\s+NR\.?\s*([A-Z]{2,4}\s?\d{2}\s?-\s?\d{3,})/i))) d.no = x[1].replace(/\s/g, "").toUpperCase();
+    else if ((x = m(/(?:^|\n)\s*Nr\.?\s*(\d{2}\s?-\s?[A-Z]{1,2}\s?-\s?\d{3,})/i))) d.no = x[1].replace(/\s/g, "").toUpperCase();   // naujas formatas: „Nr. 26-E-40229“
     if ((x = m(/Parengta:?\s*(\d{4}-\d{2}-\d{2})/i))) d.date = x[1];
     if ((x = m(/Galioja\s+iki:?\s*(\d{4}-\d{2}-\d{2})/i))) d.valid_until = x[1];
     if ((x = m(/(?:^|\n)\s*Klientas:?\s*([^\n]+)/i))) d.client = title(clean(x[1]));
@@ -56,14 +59,20 @@
     if ((x = m(/Investicinio\s+projekto\s+Nr\.?:?\s*([A-Z0-9\-]+)/i))) d.project_no = x[1];
     if ((x = m(/Nauja\s+leistina\s+naudoti\s+galia\s+kW\s+([\d.,]+)/i))) d.use_kw_new = num(x[1]);
     if ((x = m(/Visa\s+leistina\s+naudoti\s+galia\s+kW\s+([\d.,]+)\s*(Trifazis|Vienfazis)?/i))) { d.use_kw = num(x[1]); if (x[2]) d.phase = title(x[2]); }
+    // Naujas formatas: lentelė „Duomenys apie objekto vartojamą galią“ – Viso: 22 Trifazis
+    const vi = f.search(/VARTOJAMA\s+GALIA/i);
+    if (vi >= 0 && d.use_kw == null && (x = m(/(?:Is\s+)?Viso:?\s+([\d.,]+)\s+(Trifazis|Vienfazis)/i, vi))) { d.use_kw = num(x[1]); d.phase = title(x[2]); }
     if (!d.phase && (x = m(/naudoti\s+galia[^\n]*?(Trifazis|Vienfazis)/i))) d.phase = title(x[1]);
-    // Elektrinės lentelė: Nauji / Iš viso – įrengtoji, leistina generuoti, keitiklių, sinchroninių generatorių galia
-    const ti = f.search(/Objekto\s+duomenys|Sumine\s+irengtoji/i);
+    // Elektrinės lentelė: Nauji / (Iš) viso – įrengtoji, leistina generuoti, keitiklių (, įtampa) galia
+    const ti = f.search(/Objekto\s+duomenys|Sumine\s+irengtoji|GENERUOJAMA\s+GALIA/i);
     if (ti >= 0) {
-      if ((x = m(/Is\s+viso\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)/i, ti))) { d.installed_kw = num(x[1]); d.gen_kw = num(x[2]); d.inverter_kw = num(x[3]); }
+      if ((x = m(/(?:Is\s+)?viso:?\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)(?:\s+([\d.,]+))?/i, ti))) { d.installed_kw = num(x[1]); d.gen_kw = num(x[2]); d.inverter_kw = num(x[3]); if (x[4] && /GENERUOJAMA\s+GALIA/i.test(f) && num(x[4]) <= 35) d.voltage_kv = num(x[4]); }
       if ((x = m(/Nauji\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+([\d.,]+)\s+(Taip|Ne)\b/i, ti))) { d.voltage_kv = num(x[1]); d.hybrid = x[2]; }
     }
-    if ((x = m(/(?:^|\n)\s*(Saule|Vejas|Hidro\S*|Biokuras|Biodujos)\s+[\d.,]+\s+[\d.,]+/i, ti >= 0 ? ti : 0))) d.source = x[1];
+    if ((x = m(/(?:^|\n)\s*(Saules?|Vejo|Vejas|Hidro\S*|Biokuras|Biodujos)\s+[\d.,]+\s+[\d.,]+/i, ti >= 0 ? ti : 0))) d.source = x[1];
+    if ((x = m(/Prioritetine\s+grupe:?\s*([^\n]+)/i))) d.priority = clean(x[1]);
+    if ((x = m(/Rinkos\s+dalyvio\s+statusas:?\s*([^\n]+)/i))) d.status = clean(x[1]);
+    if (!d.cabinet && (x = m(/kabeliu\s+spintos\s*\((KS|KAS|KSK|AS)\)/i))) d.cabinet = x[1];
     if ((x = m(/spintoje[^\n]*?\b((?:KS|KAS|KSK|AS)\s?-\s?\d+[A-Z]?)/i))) d.cabinet = x[1].replace(/\s/g, "");
     if ((x = m(/transformatorines\s+([A-Z]{1,4}\s?-\s?\d+[A-Z0-9\-]*)/i))) d.substation = x[1].replace(/\s/g, "");
     if ((x = m(/(trifazi|vienfazi)\s+\W?\s*([A-D])\s*\W?\s+charakteristikos\s+(\d+)\s*A\b/i))) d.breaker = `${x[1].toLowerCase().startsWith("t") ? "3P" : "1P"} ${x[2].toUpperCase()}${x[3]} A`;
