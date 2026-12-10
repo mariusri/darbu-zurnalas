@@ -286,6 +286,7 @@
       ["Įvadas", [d.cabinet, d.substation ? "nuo " + d.substation : "", d.breaker ? "jungiklis " + d.breaker : ""].filter(Boolean).join(", ")],
       ["Hibridinė", d.hybrid || ""],
       ["Projekto Nr.", d.project_no || ""],
+      ["Prioritetinė grupė", d.priority || ""],
       ["Objektas", d.object_title || ""],
       ["Deklaracija", k ? (k.date ? DZ.shortDate(k.date) : "pateikta") : ""],
       ["Moduliai", k && k.module_type ? [k.module_count ? k.module_count + " vnt." : "", k.module_type, k.installed_kw ? "(" + kw(k.installed_kw) + ")" : ""].filter(Boolean).join(" ") : ""],
