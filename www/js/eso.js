@@ -46,7 +46,10 @@
     if ((x = m(/(?:^|\n)\s*Klientas:?\s*([^\n]+)/i))) d.client = title(clean(x[1]));
     const ci = f.search(/Kliento\s+kontaktiniai\s+duomenys/i), oi = f.search(/Objekto\s+pavadinimas/i);
     if (ci >= 0) {
-      const block = text.slice(ci, oi > ci ? oi : ci + 300).replace(/Kliento\s+kontaktiniai\s+duomenys:?/i, "");
+      let block = text.slice(ci, oi > ci ? oi : ci + 300).replace(/Kliento\s+kontaktiniai\s+duomenys:?/i, "");
+      // Naujame formate pirma reikšmės eilutė PDF'e būna virš etiketės (etiketė centruota per dvi eilutes)
+      const ps = text.lastIndexOf("\n", ci - 2), prev = text.slice(ps + 1, ci).trim();
+      if (prev && !/:/.test(prev.replace(/https?:/g, "")) && /\d/.test(prev)) block = prev + "\n" + block;
       const ph = block.match(/(\+?370[\s\-]?\d[\d\s\-]{6,10}\d|\b8[\s\-]?6\d[\d\s\-]{5,8}\d)/);
       if (ph) d.phone = ph[1].replace(/[\s\-]/g, "").replace(/^8(?=6)/, "+370").replace(/^370/, "+370");
       const em = block.replace(/\s*\n\s*/g, "").match(/[\w.+\-]+@[\w\-]+(\.[\w\-]+)+/);
