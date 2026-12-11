@@ -51,6 +51,7 @@
       <label class="field"><span class="lbl">Prekės – po vieną eilutėje</span><textarea id="pd-goods" rows="5" placeholder="20 vnt. fotomodulių LONGI Solar LR7-54HVH-485M">${esc(d.goods)}</textarea></label>
       <label class="field"><span class="lbl">Atlikti darbai</span><textarea id="pd-works" rows="3">${esc(d.works)}</textarea></label>
       <label class="field"><span class="lbl">Papildomos pastabos (tuščia – bus linija ranka įrašyti)</span><textarea id="pd-notes" rows="2"></textarea></label>
+      <label class="field"><span class="lbl">Užsakovo atsakingas asmuo (tuščia – bus linija ranka įrašyti)</span><input id="pd-rep" value="${esc(DZ.lsGet("act_rep_" + o.id) || "")}" placeholder="pvz. Direktorė: Ona Petraitienė" autocomplete="off"></label>
       <span class="lbl">Priedai</span>
       <label class="w-who"><input type="checkbox" id="pd-log"><span>Darbų žurnalas (datos, darbai, darbuotojai, valandos)</span></label>
       <label class="w-who"><input type="checkbox" id="pd-photos" ${photos ? "" : "disabled"}><span>Nuotraukos (${photos}${photos > 24 ? ", bus įdėta 24" : ""})</span></label>
@@ -64,10 +65,11 @@
       const opt = {
         no: $("#pd-no").value.trim(), date: $("#pd-date").value || DZ.today(), city: $("#pd-city").value.trim(),
         desc: $("#pd-desc").value.trim(), goods: $("#pd-goods").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
-        works: $("#pd-works").value.trim(), notes: $("#pd-notes").value.trim(),
+        works: $("#pd-works").value.trim(), notes: $("#pd-notes").value.trim(), rep: $("#pd-rep").value.trim(),
         log: $("#pd-log").checked, photos: $("#pd-photos").checked
       };
       try {
+        DZ.lsSet("act_rep_" + o.id, opt.rep);   // kitą kartą šiam objektui – tas pats asmuo
         const doc = await DZ.makePdf(o, opt, m => { st.textContent = m; });
         const safe = o.name.replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "").slice(0, 40) || "objektas";
         const fname = `aktas_${(opt.no || safe).replace(/[^\p{L}\p{N}-]+/gu, "_")}.pdf`;
@@ -188,14 +190,17 @@
 
     // Rekvizitai ir parašai
     const left = [coName, c.address, c.iban ? "Ats. sąsk. " + c.iban : "", c.bank, c.code ? "Įmonės kodas " + c.code : "", c.vat ? "PVM mokėtojo kodas " + c.vat : "", c.phone ? "Tel. " + c.phone : "", c.email, c.director ? "Direktorius: " + c.director : ""].filter(Boolean);
-    const right = [client, o.address, o.client_email ? "El.p.: " + o.client_email : "", o.client_phone ? "Tel. " + o.client_phone : ""].filter(Boolean);
+    const right = [client, o.address, o.client_email ? "El.p.: " + o.client_email : "", o.client_phone ? "Tel. " + o.client_phone : "", opt.rep || ""].filter(Boolean);
+    if (!opt.rep) right.push("\u0000rep");   // tuščia – linija atsakingam asmeniui įrašyti ranka
     const RX = ML + 92, COLW = 82, RLH = 7.2;
     font("normal");
     const colH = lines => lines.reduce((h, l) => h + doc.splitTextToSize(l, COLW).length * (RLH - 1.5) + 1.5, 0);
     need(Math.max(colH(left), colH(right)) + 24);
     const top = y;
     font("normal"); doc.text("VYKDYTOJAS", ML + COLW / 2 - 10, y, { align: "center" }); doc.text("UŽSAKOVAS", RX, y);
-    const col = (lines, x) => { let yy = top + 9; font("normal"); for (const l of lines) { const ls = doc.splitTextToSize(l, COLW); doc.text(ls, x, yy); yy += ls.length * (RLH - 1.5) + 1.5; } return yy; };
+    const col = (lines, x) => { let yy = top + 9; font("normal"); for (const l of lines) {
+      if (l === "\u0000rep") { const lb = "Atsakingas asmuo: "; doc.text(lb, x, yy); doc.setDrawColor(60); doc.setLineWidth(0.2); doc.line(x + doc.getTextWidth(lb), yy + 0.6, x + COLW, yy + 0.6); yy += RLH; continue; }
+      const ls = doc.splitTextToSize(l, COLW); doc.text(ls, x, yy); yy += ls.length * (RLH - 1.5) + 1.5; } return yy; };
     const yl = col(left, ML), yr = col(right, RX);
     const sig = (x, yy) => { doc.setDrawColor(40); doc.setLineWidth(0.2); doc.line(x, yy, x + 40, yy); font("normal", 7); doc.text("parašas", x + 20, yy + 3.2, { align: "center" }); };
     sig(ML + 3, yl + 10); sig(RX, yr + 10);
